@@ -1,3 +1,5 @@
+from app.checker import check_and_store
+from app.schemas import CheckRead, MonitorCreate, MonitorRead
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -38,3 +40,10 @@ def delete_monitor(monitor_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Monitor not found")
     db.delete(monitor)
     db.commit()
+
+@router.post("/{monitor_id}/check", response_model=CheckRead)
+def trigger_check(monitor_id: int, db: Session = Depends(get_db)):
+    monitor = db.get(Monitor, monitor_id)
+    if not monitor:
+        raise HTTPException(status_code=404, detail="Monitor not found")
+    return check_and_store(db, monitor)    
