@@ -74,3 +74,6 @@ def check_and_store(db: Session, monitor: Monitor) -> Check:
     db.commit()
     db.refresh(check)
     return check
+
+    process_state_change(db, monitor, check.is_up)
+    return check
