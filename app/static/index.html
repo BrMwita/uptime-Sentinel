@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Uptime Sentinel</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 900px; }
+    h1 { margin-bottom: 0.2rem; }
+    .muted { opacity: 0.7; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #8883; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; }
+    .up { background: #16a34a33; color: #16a34a; }
+    .down { background: #dc262633; color: #dc2626; }
+    .unknown { background: #8883; }
+    button { cursor: pointer; padding: 4px 10px; }
+  </style>
+</head>
+<body>
+  <h1>Uptime Sentinel</h1>
+  <div class="muted">Auto-refreshes every 15s · <span id="updated"></span></div>
+  <table>
+    <thead>
+      <tr><th>Name</th><th>URL</th><th>Status</th><th>Last check</th><th>Last code</th><th>Response</th><th></th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    async function load() {
+      const rows = document.getElementById('rows');
+      rows.innerHTML = '<tr><td colspan="7">Loading…</td></tr>';
+      try {
+        const monitors = await (await fetch('/monitors')).json();
+        if (!monitors.length) {
+          rows.innerHTML = '<tr><td colspan="7">No monitors yet. Add one via /docs.</td></tr>';
+          return;
+        }
+        const out = [];
+        for (const m of monitors) {
+          const checks = await (await fetch(`/monitors/${m.id}/checks?limit=1`)).json();
+          const c = checks[0];
+          const status = m.last_status || 'unknown';
+          const pill = `<span class="pill ${status}">${status.toUpperCase()}</span>`;
+          const lastAt = c ? new Date(c.checked_at).toLocaleTimeString() : '—';
+          const code = c && c.status_code != null ? c.status_code : '—';
+          const ms = c && c.response_ms != null ? c.response_ms + ' ms' : '—';
+          out.push(`
+            <tr>
+              <td>${m.name}</td>
+              <td><a href="${m.url}" target="_blank" rel="noreferrer">${m.url}</a></td>
+              <td>${pill}</td>
+              <td>${lastAt}</td>
+              <td>${code}</td>
+              <td>${ms}</td>
+              <td><button onclick="checkNow(${m.id})">Check now</button></td>
+            </tr>`);
+        }
+        rows.innerHTML = out.join('');
+      } catch (e) {
+        rows.innerHTML = `<tr><td colspan="7">Error: ${e}</td></tr>`;
+      }
+      document.getElementById('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    }
+
+    async function checkNow(id) {
+      await fetch(`/monitors/${id}/check`, { method: 'POST' });
+      load();
+    }
+
+    load();
+    setInterval(load, 15000);
+  </script>
+</body>
+</html>

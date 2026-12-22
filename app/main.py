@@ -1,3 +1,5 @@
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -22,8 +24,16 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 app.include_router(monitors.router)
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
+@app.get("/")
+def dashboard():
+    return FileResponse("app/static/index.html")
 
 @app.get("/health")
 def health():
     return {"status": "ok", "app": settings.app_name}
+
+
+
+
