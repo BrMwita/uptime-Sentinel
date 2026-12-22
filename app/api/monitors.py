@@ -1,0 +1,40 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Monitor
+from app.schemas import MonitorCreate, MonitorRead
+
+router = APIRouter(prefix="/monitors", tags=["monitors"])
+
+
+@router.post("", response_model=MonitorRead, status_code=status.HTTP_201_CREATED)
+def create_monitor(payload: MonitorCreate, db: Session = Depends(get_db)):
+    monitor = Monitor(**payload.model_dump())
+    db.add(monitor)
+    db.commit()
+    db.refresh(monitor)
+    return monitor
+
+
+@router.get("", response_model=list[MonitorRead])
+def list_monitors(db: Session = Depends(get_db)):
+    return db.scalars(select(Monitor).order_by(Monitor.id)).all()
+
+
+@router.get("/{monitor_id}", response_model=MonitorRead)
+def get_monitor(monitor_id: int, db: Session = Depends(get_db)):
+    monitor = db.get(Monitor, monitor_id)
+    if not monitor:
+        raise HTTPException(status_code=404, detail="Monitor not found")
+    return monitor
+
+
+@router.delete("/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_monitor(monitor_id: int, db: Session = Depends(get_db)):
+    monitor = db.get(Monitor, monitor_id)
+    if not monitor:
+        raise HTTPException(status_code=404, detail="Monitor not found")
+    db.delete(monitor)
+    db.commit()
