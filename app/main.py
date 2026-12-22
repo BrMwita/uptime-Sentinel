@@ -6,13 +6,17 @@ import app.models  # noqa: F401  (register models before create_all)
 from app.api import monitors
 from app.config import settings
 from app.db import Base, engine
+from app.scheduler import start_scheduler, stop_scheduler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Dev convenience: create tables on startup. Prod will use Alembic migrations.
     Base.metadata.create_all(bind=engine)
-    yield
+    start_scheduler()
+    try:
+        yield
+    finally:
+        stop_scheduler()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

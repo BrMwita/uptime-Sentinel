@@ -1,3 +1,4 @@
+from app.models import Check, Monitor
 from app.checker import check_and_store
 from app.schemas import CheckRead, MonitorCreate, MonitorRead
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -46,4 +47,16 @@ def trigger_check(monitor_id: int, db: Session = Depends(get_db)):
     monitor = db.get(Monitor, monitor_id)
     if not monitor:
         raise HTTPException(status_code=404, detail="Monitor not found")
-    return check_and_store(db, monitor)    
+    return check_and_store(db, monitor)  
+@router.get("/{monitor_id}/checks", response_model=list[CheckRead])
+def list_checks(monitor_id: int, limit: int = 50, db: Session = Depends(get_db)):
+    monitor = db.get(Monitor, monitor_id)
+    if not monitor:
+        raise HTTPException(status_code=404, detail="Monitor not found")
+    stmt = (
+        select(Check)
+        .where(Check.monitor_id == monitor_id)
+        .order_by(Check.checked_at.desc())
+        .limit(limit)
+    )
+    return db.scalars(stmt).all()  
